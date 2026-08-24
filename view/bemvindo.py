@@ -3,7 +3,9 @@ import customtkinter as ctk
 from tkinter import messagebox
 from PIL import Image, ImageTk
 import os
-import mysql.connector
+
+from src.controllers.DashboardController import DashboardController
+
 
 def _carregar_icone(caminho, tamanho):
     try:
@@ -13,63 +15,38 @@ def _carregar_icone(caminho, tamanho):
     except Exception:
         return None
 
+
 def contar_servicos_agendados():
     try:
-        conn = mysql.connector.connect(host="localhost", user="root", password="", database="softcar")
-        cursor = conn.cursor()
-        cursor.execute("SELECT COUNT(*) FROM ordem_servico WHERE status = 'aberto'")
-        resultado = cursor.fetchone()
-        cursor.close()
-        conn.close()
-        return resultado[0] if resultado else 0
+        return DashboardController().contar_servicos_agendados()
     except Exception:
         return 0
+
 
 def contar_servicos_realizados():
     try:
-        conn = mysql.connector.connect(host="localhost", user="root", password="", database="softcar")
-        cursor = conn.cursor()
-        cursor.execute("SELECT COUNT(*) FROM ordem_servico WHERE status = 'finalizado'")
-        resultado = cursor.fetchone()
-        cursor.close()
-        conn.close()
-        return resultado[0] if resultado else 0
+        return DashboardController().contar_servicos_realizados()
     except Exception:
         return 0
+
 
 def contar_clientes():
     try:
-        conn = mysql.connector.connect(host="localhost", user="root", password="", database="softcar")
-        cursor = conn.cursor()
-        cursor.execute("SELECT COUNT(*) FROM clientes")
-        resultado = cursor.fetchone()
-        cursor.close()
-        conn.close()
-        return resultado[0] if resultado else 0
+        return DashboardController().contar_clientes()
     except Exception:
         return 0
+
 
 def contar_veiculos():
     try:
-        conn = mysql.connector.connect(host="localhost", user="root", password="", database="softcar")
-        cursor = conn.cursor()
-        cursor.execute("SELECT COUNT(*) FROM carros")
-        resultado = cursor.fetchone()
-        cursor.close()
-        conn.close()
-        return resultado[0] if resultado else 0
+        return DashboardController().contar_veiculos()
     except Exception:
         return 0
 
+
 def calcular_total_recebido():
     try:
-        conn = mysql.connector.connect(host="localhost", user="root", password="", database="softcar")
-        cursor = conn.cursor()
-        cursor.execute("SELECT COALESCE(SUM(total), 0) FROM ordem_servico WHERE status = 'finalizado'")
-        resultado = cursor.fetchone()
-        cursor.close()
-        conn.close()
-        return float(resultado[0]) if resultado else 0.0
+        return DashboardController().calcular_total_recebido()
     except Exception:
         return 0.0
 

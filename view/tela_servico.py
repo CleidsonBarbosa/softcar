@@ -4,6 +4,7 @@ from PIL import Image, ImageTk
 import os
 import mysql.connector
 import customtkinter as ctk
+from src.controllers.OrdemServicoController import OrdemServicoController
 from view.img_softcar_utils import carregar_img_softcar, criar_img_softcar, redimensionar_img_softcar
 
 ctk.set_appearance_mode("dark")
@@ -212,21 +213,10 @@ def tela_execucao_servico(root_anterior=None):
     scrollbar.pack(side="right", fill="y")
 
     try:
-        conn = conectar()
-        cursor = conn.cursor()
-        cursor.execute("""
-            SELECT os.id_ordem, c.nome_cliente, cr.placa, os.total, os.data_hora
-            FROM ordem_servico os
-            JOIN clientes c ON c.id_cliente = os.id_cliente
-            LEFT JOIN carros cr ON cr.id_carro = os.id_carro
-            WHERE os.status = 'aberto'
-            ORDER BY os.data_hora DESC
-        """)
-        for row in cursor.fetchall():
-            tree.insert("", "end", values=row)
-        cursor.close()
-        conn.close()
-    except mysql.connector.Error as e:
+        ordens = OrdemServicoController().listar_abertas()
+        for ordem in ordens:
+            tree.insert("", "end", values=(ordem["id_ordem"], ordem["cliente"], ordem["carro"] or "", ordem["total"], ordem["data_hora"]))
+    except Exception as e:
         messagebox.showerror("Erro", f"Erro ao buscar ordens:\n{e}")
 
     def finalizar_ordem():
@@ -237,15 +227,10 @@ def tela_execucao_servico(root_anterior=None):
         id_ordem = tree.item(selecionado[0])["values"][0]
         if messagebox.askyesno("Confirmar", f"Finalizar ordem #{id_ordem}?"):
             try:
-                conn = conectar()
-                cursor = conn.cursor()
-                cursor.execute("UPDATE ordem_servico SET status = 'finalizado' WHERE id_ordem = %s", (id_ordem,))
-                conn.commit()
-                cursor.close()
-                conn.close()
+                OrdemServicoController().finalizar(id_ordem)
                 tree.delete(selecionado[0])
                 messagebox.showinfo("Sucesso", f"Ordem #{id_ordem} finalizada!")
-            except mysql.connector.Error as e:
+            except Exception as e:
                 messagebox.showerror("Erro", f"Erro ao finalizar:\n{e}")
 
     btn_finalizar = ctk.CTkButton(canvas, text="Finalizar Ordem", command=finalizar_ordem, width=120, fg_color=cor_dourado, text_color=cor_branco, hover_color="#d4a857")

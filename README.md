@@ -46,12 +46,12 @@ pip install -r requirements.txt
 CREATE DATABASE softcar;
 ```
 
-2. Importar o schema:
+2. Importar o schema corrigido:
 ```bash
 mysql -u root softcar < banco/banco.sql
 ```
 
-3. (Opcional) Carregar dados de teste:
+3. (Opcional) Carregar dados de teste adicionais:
 ```bash
 mysql -u root softcar < banco/script.sql
 ```
@@ -65,6 +65,8 @@ conexao = mysql.connector.connect(
     database="softcar"
 )
 ```
+
+> O arquivo `banco/banco.sql` foi ajustado para uma estrutura mais consistente, com relacionamento correto entre clientes, carros, ordens e serviços.
 
 ## Executacao
 
@@ -80,19 +82,62 @@ O `banco/banco.sql` ja inclui funcionarios de teste. Use qualquer email/senha in
 
 ```
 softcar/
-  main.py              -- Ponto de entrada (tela de login)
+  main.py
   view/
-    bemvindo.py        -- Dashboard
-    tela_clientes.py   -- Gestao de clientes
-    tela_servicos.py   -- Gestao de servicos
-    tela_servico.py    -- Execucao de servicos
-    tela_materiais.py  -- Gestao de estoque
-    lista_funcionarios.py -- Gestao de funcionarios
+    bemvindo.py
+    tela_clientes.py
+    tela_servicos.py
+    tela_servico.py
+    tela_materiais.py
+    lista_funcionarios.py
+  src/
+    __init__.py
+    config/
+      database.py
+    models/
+      Cliente.py
+      Carro.py
+      Funcionario.py
+      Servico.py
+      Estoque.py
+      OrdemServico.py
+      OrdemServicoItem.py
+    repositories/
+      FuncionarioRepository.py
+      ClienteRepository.py
+      CarroRepository.py
+      ServicoRepository.py
+      EstoqueRepository.py
+      OrdemServicoRepository.py
+    services/
+      AuthService.py
+      DashboardService.py
+      ClienteService.py
+      CarroService.py
+      ServicoService.py
+      EstoqueService.py
+      OrdemServicoService.py
+    controllers/
+      AuthController.py
+      DashboardController.py
+      ClienteController.py
+      CarroController.py
+      ServicoController.py
+      EstoqueController.py
+      OrdemServicoController.py
   banco/
-    banco.sql          -- Schema do banco
-    script.sql         -- Dados de teste
-  assets/              -- Imagens (icones, fundos, botoes)
+    banco.sql
+    db_config.py
+  assets/
+    ...
 ```
+
+A arquitetura foi reorganizada para separar responsabilidades em MVC:
+- Models: entidades do domínio
+- Repositories: acesso ao banco
+- Services: regras de negócio
+- Controllers: fluxo de execução entre view e service
+- Views: telas e interações com o usuário
 
 ## Stack
 

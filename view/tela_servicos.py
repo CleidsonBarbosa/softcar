@@ -6,6 +6,11 @@ import os
 from view.img_softcar_utils import carregar_img_softcar, criar_img_softcar, redimensionar_img_softcar
 import mysql.connector
 
+from src.controllers.EstoqueController import EstoqueController
+from src.controllers.ServicoController import ServicoController
+from src.models.Estoque import Estoque
+from src.models.Servico import Servico
+
 
 def conectar():
     return mysql.connector.connect(
@@ -20,15 +25,11 @@ def carregar_servicos(tree):
     for row in tree.get_children():
         tree.delete(row)
     try:
-        conn = conectar()
-        cursor = conn.cursor()
-        cursor.execute("SELECT id_servico, nome_servico, estoque_id_produto, data_hora_servico FROM servicos ORDER BY nome_servico")
-        for i, row in enumerate(cursor.fetchall()):
+        servicos = ServicoController().listar()
+        for i, servico in enumerate(servicos):
             tag = "even" if i % 2 == 0 else "odd"
-            tree.insert("", "end", values=row, tags=(tag,))
-        cursor.close()
-        conn.close()
-    except mysql.connector.Error as e:
+            tree.insert("", "end", values=(servico.id_servico, servico.nome_servico, servico.preco_servico, servico.tempo_estimado_min), tags=(tag,))
+    except Exception as e:
         messagebox.showerror("Erro", f"Erro ao carregar serviços:\n{e}")
 
 
@@ -37,21 +38,13 @@ def buscar_servicos(tree, entry_busca):
     for row in tree.get_children():
         tree.delete(row)
     try:
-        conn = conectar()
-        cursor = conn.cursor()
+        servicos = ServicoController().listar()
         if termo:
-            cursor.execute(
-                "SELECT id_servico, nome_servico, preco_servico, estoque_id_produto FROM servicos WHERE nome_servico LIKE %s ORDER BY nome_servico",
-                (f"%{termo}%",)
-            )
-        else:
-            cursor.execute("SELECT id_servico, nome_servico, preco_servico, estoque_id_produto FROM servicos ORDER BY nome_servico")
-        for i, row in enumerate(cursor.fetchall()):
+            servicos = [s for s in servicos if termo.lower() in s.nome_servico.lower()]
+        for i, servico in enumerate(servicos):
             tag = "even" if i % 2 == 0 else "odd"
-            tree.insert("", "end", values=row, tags=(tag,))
-        cursor.close()
-        conn.close()
-    except mysql.connector.Error as e:
+            tree.insert("", "end", values=(servico.id_servico, servico.nome_servico, servico.preco_servico, servico.tempo_estimado_min), tags=(tag,))
+    except Exception as e:
         messagebox.showerror("Erro", f"Erro ao buscar:\n{e}")
 
 
@@ -148,13 +141,11 @@ def abrir_formulario_servico(tree, dados=None, root_anterior=None):
         menu_items.append((img_item, txt_item))
 
     try:
-        conn = conectar()
-        cursor = conn.cursor()
-        cursor.execute("SELECT id_produto, tipo FROM estoque ORDER BY tipo")
-        produtos = cursor.fetchall()
-        cursor.close()
-        conn.close()
-    except:
+        produtos = [
+            (material.id_produto, material.tipo)
+            for material in EstoqueController().listar()
+        ]
+    except Exception:
         produtos = []
 
     opcoes_produto = {f"{p[1]} (ID {p[0]})": p[0] for p in produtos}
@@ -212,15 +203,10 @@ def abrir_formulario_servico(tree, dados=None, root_anterior=None):
         if not messagebox.askyesno("Excluir", "Tem certeza que deseja excluir este serviço?"):
             return
         try:
-            conn = conectar()
-            cursor = conn.cursor()
-            cursor.execute("DELETE FROM servicos WHERE id_servico = %s", (dados["id_servico"],))
-            conn.commit()
-            cursor.close()
-            conn.close()
+            ServicoController().excluir(dados["id_servico"])
             messagebox.showinfo("Sucesso", "Serviço excluído com sucesso!")
             modal.after(100, lambda: (modal.destroy(), tela_servicos(root_anterior=None)))
-        except mysql.connector.Error as e:
+        except Exception as e:
             messagebox.showerror("Erro", f"Erro ao excluir:\n{e}")
 
     canvas.tag_bind(btn_excluir_win, "<Button-1>", lambda e: excluir_servico_form())
@@ -263,23 +249,21 @@ def abrir_formulario_servico(tree, dados=None, root_anterior=None):
         id_produto = str(opcoes_produto[produto_texto])
         data_hora = entries["data_hora_servico"].get().strip() or None
         try:
-            conn = conectar()
-            cursor = conn.cursor()
+            servico = Servico(
+                id_servico=dados["id_servico"] if dados else None,
+                nome_servico=nome,
+                descricao=None,
+                preco_servico=preco if preco is not None else 0.0,
+                tempo_estimado_min=None,
+                ativo=1,
+            )
+            controller = ServicoController()
             if dados:
-                cursor.execute(
-                    "UPDATE servicos SET nome_servico=%s, preco_servico=%s, estoque_id_produto=%s, data_hora_servico=%s WHERE id_servico=%s",
-                    (nome, preco, id_produto, data_hora, dados["id_servico"])
-                )
+                controller.atualizar(servico)
             else:
-                cursor.execute(
-                    "INSERT INTO servicos (nome_servico, preco_servico, estoque_id_produto, data_hora_servico) VALUES (%s, %s, %s, %s)",
-                    (nome, preco, id_produto, data_hora)
-                )
-            conn.commit()
-            cursor.close()
-            conn.close()
+                controller.criar(servico)
             modal.after(100, lambda: (modal.destroy(), tela_servicos(root_anterior=None)))
-        except mysql.connector.Error as e:
+        except Exception as e:
             messagebox.showerror("Erro", f"Erro ao salvar:\n{e}")
 
     def voltar():
@@ -368,14 +352,9 @@ def excluir_servico(tree):
         return
     id_servico = tree.item(selecionado[0])["values"][0]
     try:
-        conn = conectar()
-        cursor = conn.cursor()
-        cursor.execute("DELETE FROM servicos WHERE id_servico = %s", (id_servico,))
-        conn.commit()
-        cursor.close()
-        conn.close()
+        ServicoController().excluir(id_servico)
         carregar_servicos(tree)
-    except mysql.connector.Error as e:
+    except Exception as e:
         messagebox.showerror("Erro", f"Erro ao excluir:\n{e}")
 
 
@@ -545,15 +524,18 @@ def tela_servicos(root_anterior=None):
             return
         id_servico = tree.item(selecionado[0])["values"][0]
         try:
-            conn = conectar()
-            cursor = conn.cursor(dictionary=True)
-            cursor.execute("SELECT * FROM servicos WHERE id_servico = %s", (id_servico,))
-            dados = cursor.fetchone()
-            cursor.close()
-            conn.close()
-            if dados:
+            servico = ServicoController().buscar_por_id(id_servico)
+            if servico:
+                dados = {
+                    "id_servico": servico.id_servico,
+                    "nome_servico": servico.nome_servico,
+                    "preco_servico": servico.preco_servico,
+                    "descricao": servico.descricao,
+                    "tempo_estimado_min": servico.tempo_estimado_min,
+                    "ativo": servico.ativo,
+                }
                 abrir_formulario_servico(tree, dados, root_anterior=root)
-        except mysql.connector.Error as e:
+        except Exception as e:
             messagebox.showerror("Erro", f"Erro ao carregar dados:\n{e}")
 
     def cmd_excluir():

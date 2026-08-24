@@ -6,6 +6,9 @@ import os
 from view.img_softcar_utils import carregar_img_softcar, criar_img_softcar, redimensionar_img_softcar
 import mysql.connector
 
+from src.controllers.FuncionarioController import FuncionarioController
+from src.models.Funcionario import Funcionario
+
 
 def conectar():
     return mysql.connector.connect(
@@ -20,15 +23,16 @@ def carregar_funcionarios(tree):
     for row in tree.get_children():
         tree.delete(row)
     try:
-        conn = conectar()
-        cursor = conn.cursor()
-        cursor.execute("SELECT id_func, nome_func, email_func, telefone_func, cpf_func, cargo FROM funcionarios ORDER BY nome_func")
-        for i, row in enumerate(cursor.fetchall()):
+        funcionarios = FuncionarioController().listar()
+        for i, funcionario in enumerate(funcionarios):
             tag = "even" if i % 2 == 0 else "odd"
-            tree.insert("", "end", values=row, tags=(tag,))
-        cursor.close()
-        conn.close()
-    except mysql.connector.Error as e:
+            tree.insert(
+                "",
+                "end",
+                values=(funcionario.id_func, funcionario.nome_func, funcionario.email_func, funcionario.telefone_func, funcionario.cpf_func, funcionario.cargo),
+                tags=(tag,),
+            )
+    except Exception as e:
         messagebox.showerror("Erro", f"Erro ao carregar funcionários:\n{e}")
 
 
@@ -37,25 +41,19 @@ def buscar_funcionarios(tree, entry_busca):
     for row in tree.get_children():
         tree.delete(row)
     try:
-        conn = conectar()
-        cursor = conn.cursor()
-        if termo:
-            cursor.execute(
-                "SELECT id_func, nome_func, email_func, telefone_func, cpf_func, cargo FROM funcionarios WHERE nome_func LIKE %s OR email_func LIKE %s OR cpf_func LIKE %s OR cargo LIKE %s ORDER BY nome_func",
-                (f"%{termo}%", f"%{termo}%", f"%{termo}%", f"%{termo}%")
-            )
-        else:
-            cursor.execute("SELECT id_func, nome_func, email_func, telefone_func, cpf_func, cargo FROM funcionarios ORDER BY nome_func")
-        resultados = cursor.fetchall()
-        for i, row in enumerate(resultados):
+        funcionarios = FuncionarioController().buscar_por_texto(termo)
+        for i, funcionario in enumerate(funcionarios):
             tag = "even" if i % 2 == 0 else "odd"
-            item_id = tree.insert("", "end", values=row, tags=(tag,))
+            item_id = tree.insert(
+                "",
+                "end",
+                values=(funcionario.id_func, funcionario.nome_func, funcionario.email_func, funcionario.telefone_func, funcionario.cpf_func, funcionario.cargo),
+                tags=(tag,),
+            )
             if i == 0 and termo:
                 tree.selection_set(item_id)
                 tree.see(item_id)
-        cursor.close()
-        conn.close()
-    except mysql.connector.Error as e:
+    except Exception as e:
         messagebox.showerror("Erro", f"Erro ao buscar:\n{e}")
 
 
@@ -182,24 +180,25 @@ def abrir_formulario(tree, dados=None):
                 return
             valores[campo] = entries[campo].get().strip()
         try:
-            conn = conectar()
-            cursor = conn.cursor()
+            funcionario = Funcionario(
+                id_func=dados["id_func"] if dados else None,
+                nome_func=valores["nome_func"],
+                email_func=valores["email_func"],
+                telefone_func=valores["telefone_func"],
+                cpf_func=valores["cpf_func"],
+                cargo=valores["cargo"],
+                endereco_func=valores["endereco_func"],
+                data_nascimento_func=valores["data_nascimento_func"] if valores["data_nascimento_func"] else None,
+                senha=valores["senha"],
+            )
+            controller = FuncionarioController()
             if dados:
-                cursor.execute(
-                    "UPDATE funcionarios SET nome_func=%s, email_func=%s, telefone_func=%s, cpf_func=%s, cargo=%s, endereco_func=%s, data_nascimento_func=%s, senha=%s WHERE id_func=%s",
-                    (valores["nome_func"], valores["email_func"], valores["telefone_func"], valores["cpf_func"], valores["cargo"], valores["endereco_func"], valores["data_nascimento_func"] if valores["data_nascimento_func"] else None, valores["senha"], dados["id_func"])
-                )
+                controller.atualizar(funcionario)
             else:
-                cursor.execute(
-                    "INSERT INTO funcionarios (nome_func, email_func, telefone_func, cpf_func, cargo, endereco_func, data_nascimento_func, senha) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
-                    (valores["nome_func"], valores["email_func"], valores["telefone_func"], valores["cpf_func"], valores["cargo"], valores["endereco_func"], valores["data_nascimento_func"] if valores["data_nascimento_func"] else None, valores["senha"])
-                )
-            conn.commit()
-            cursor.close()
-            conn.close()
+                controller.criar(funcionario)
             modal.destroy()
             tela_lista_funcionarios()
-        except mysql.connector.Error as e:
+        except Exception as e:
             messagebox.showerror("Erro", f"Erro ao salvar:\n{e}")
 
     def voltar():
@@ -232,15 +231,10 @@ def abrir_formulario(tree, dados=None):
         if not messagebox.askyesno("Excluir", "Tem certeza que deseja excluir este funcionário?"):
             return
         try:
-            conn = conectar()
-            cursor = conn.cursor()
-            cursor.execute("DELETE FROM funcionarios WHERE id_func = %s", (dados["id_func"],))
-            conn.commit()
-            cursor.close()
-            conn.close()
+            FuncionarioController().excluir(dados["id_func"])
             messagebox.showinfo("Sucesso", "Funcionário excluído com sucesso!")
             modal.after(100, lambda: (modal.destroy(), tela_lista_funcionarios()))
-        except mysql.connector.Error as e:
+        except Exception as e:
             messagebox.showerror("Erro", f"Erro ao excluir:\n{e}")
 
     canvas.tag_bind(btn_excluir_win, "<Button-1>", lambda e: excluir_func_form())
@@ -331,14 +325,9 @@ def excluir_funcionario(tree):
         return
     id_func = tree.item(selecionado[0])["values"][0]
     try:
-        conn = conectar()
-        cursor = conn.cursor()
-        cursor.execute("DELETE FROM funcionarios WHERE id_func = %s", (id_func,))
-        conn.commit()
-        cursor.close()
-        conn.close()
+        FuncionarioController().excluir(id_func)
         carregar_funcionarios(tree)
-    except mysql.connector.Error as e:
+    except Exception as e:
         messagebox.showerror("Erro", f"Erro ao excluir:\n{e}")
 
 
@@ -510,15 +499,22 @@ def tela_lista_funcionarios(root_anterior=None):
             return
         id_func = tree.item(selecionado[0])["values"][0]
         try:
-            conn = conectar()
-            cursor = conn.cursor(dictionary=True)
-            cursor.execute("SELECT * FROM funcionarios WHERE id_func = %s", (id_func,))
-            dados = cursor.fetchone()
-            cursor.close()
-            conn.close()
-            if dados:
+            funcionarios = FuncionarioController().listar()
+            funcionario = next((item for item in funcionarios if item.id_func == id_func), None)
+            if funcionario:
+                dados = {
+                    "id_func": funcionario.id_func,
+                    "nome_func": funcionario.nome_func,
+                    "email_func": funcionario.email_func,
+                    "telefone_func": funcionario.telefone_func,
+                    "cpf_func": funcionario.cpf_func,
+                    "cargo": funcionario.cargo,
+                    "endereco_func": funcionario.endereco_func,
+                    "data_nascimento_func": funcionario.data_nascimento_func,
+                    "senha": funcionario.senha,
+                }
                 abrir_formulario(tree, dados)
-        except mysql.connector.Error as e:
+        except Exception as e:
             messagebox.showerror("Erro", f"Erro ao carregar dados:\n{e}")
 
     def cmd_excluir():

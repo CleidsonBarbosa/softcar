@@ -3,7 +3,8 @@ import customtkinter as ctk
 from tkinter import messagebox
 from PIL import Image, ImageTk
 import os
-import mysql.connector
+
+from src.controllers.AuthController import AuthController
 from view.bemvindo import tela_dashboard
 
 
@@ -16,32 +17,16 @@ def verificar_login(root, entry_login, entry_senha):
         return
 
     try:
-        # Configuração da conexão com o banco de dados
-        conexao = mysql.connector.connect(
-            host="localhost",       
-            user="root",            
-            password="",    # Substitua pela sua senha do MySQL
-            database="softcar"         # Nome do banco atualizado para 'banco'
-        )
-        
-        cursor = conexao.cursor()
-        
-        # Consulta SQL atualizada para a tabela 'funcionarios'
-        comando = "SELECT * FROM funcionarios WHERE email_func = %s AND senha = %s"
-        cursor.execute(comando, (email, senha))
-        resultado = cursor.fetchone()
-        
-        if resultado:
+        funcionario = AuthController().login(email, senha)
+        if funcionario:
             messagebox.showinfo("Sucesso", "Login realizado com sucesso!")
-            cargo = resultado[5]
+            cargo = funcionario.cargo
             root.after(100, lambda: tela_dashboard(cargo, root_anterior=root))
         else:
             messagebox.showerror("Erro", "Usuário ou senha incorretos.")
-            
-        cursor.close()
-        conexao.close()
-        
-    except mysql.connector.Error as erro:
+    except ValueError:
+        messagebox.showwarning("Campos vazios", "Por favor, preencha todos os campos.")
+    except Exception as erro:
         messagebox.showerror("Erro de Conexão", f"Falha ao conectar ao banco:\n{erro}")
 
 

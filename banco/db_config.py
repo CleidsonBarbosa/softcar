@@ -1,31 +1,37 @@
-import mysql.connector
 import os
+
+import mysql.connector
 from mysql.connector import Error
 
 DB_CONFIG = {
-    'host' : 'localhost',
-    'user' : 'root',
-    'password' : '',
-    'database' : 'softcar'
+    "host": os.getenv("SOFTCAR_DB_HOST", "localhost"),
+    "user": os.getenv("SOFTCAR_DB_USER", "root"),
+    "password": os.getenv("SOFTCAR_DB_PASSWORD", ""),
+    "database": os.getenv("SOFTCAR_DB_NAME", "softcar"),
+    "autocommit": True,
 }
 
-def verifica_login():
+
+def get_connection():
     try:
-        conn = mysql.connector.connect(
-            host=DB_CONFIG['host'],
-            user=DB_CONFIG['user'],
-            senha=DB_CONFIG['password'],
-            database=DB_CONFIG['database']
+        return mysql.connector.connect(**DB_CONFIG)
+    except Error as exc:
+        raise RuntimeError(f"Falha ao conectar ao banco de dados: {exc}") from exc
+
+
+def verificar_login(email: str, senha: str):
+    try:
+        conn = get_connection()
+        cursor = conn.cursor(dictionary=True)
+        cursor.execute(
+            "SELECT * FROM funcionarios WHERE email_func = %s AND senha = %s",
+            (email, senha),
         )
-
-        cursor = conn.cursor()
-        cursor.execute("SELECT nome FROM usuarios WHERE nome = %s ADN senha = %s", (usuario,senha))
-        resultado = cursor.retchome()
+        resultado = cursor.fetchone()
+        cursor.close()
         conn.close()
-
         return resultado
-        
-    except Error as e:
-        print(f"error ao verificar login:{e}")
+    except Error as exc:
+        print(f"Erro ao verificar login: {exc}")
         return None
-        
+

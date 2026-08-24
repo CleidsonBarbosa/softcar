@@ -6,6 +6,9 @@ import os
 import mysql.connector
 from view.img_softcar_utils import carregar_img_softcar, criar_img_softcar, redimensionar_img_softcar
 
+from src.controllers.EstoqueController import EstoqueController
+from src.models.Estoque import Estoque
+
 
 def conectar():
     return mysql.connector.connect(
@@ -20,15 +23,11 @@ def carregar_materiais(tree):
     for row in tree.get_children():
         tree.delete(row)
     try:
-        conn = conectar()
-        cursor = conn.cursor()
-        cursor.execute("SELECT id_produto, tipo, quantidade FROM estoque ORDER BY tipo")
-        for i, row in enumerate(cursor.fetchall()):
+        materiais = EstoqueController().listar()
+        for i, material in enumerate(materiais):
             tag = "even" if i % 2 == 0 else "odd"
-            tree.insert("", "end", values=row, tags=(tag,))
-        cursor.close()
-        conn.close()
-    except mysql.connector.Error as e:
+            tree.insert("", "end", values=(material.id_produto, material.tipo, material.quantidade), tags=(tag,))
+    except Exception as e:
         messagebox.showerror("Erro", f"Erro ao carregar materiais:\n{e}")
 
 
@@ -37,21 +36,13 @@ def buscar_materiais(tree, entry_busca):
     for row in tree.get_children():
         tree.delete(row)
     try:
-        conn = conectar()
-        cursor = conn.cursor()
+        materiais = EstoqueController().listar()
         if termo:
-            cursor.execute(
-                "SELECT id_produto, tipo, quantidade FROM estoque WHERE tipo LIKE %s ORDER BY tipo",
-                (f"%{termo}%",)
-            )
-        else:
-            cursor.execute("SELECT id_produto, tipo, quantidade FROM estoque ORDER BY tipo")
-        for i, row in enumerate(cursor.fetchall()):
+            materiais = [m for m in materiais if termo.lower() in m.tipo.lower()]
+        for i, material in enumerate(materiais):
             tag = "even" if i % 2 == 0 else "odd"
-            tree.insert("", "end", values=row, tags=(tag,))
-        cursor.close()
-        conn.close()
-    except mysql.connector.Error as e:
+            tree.insert("", "end", values=(material.id_produto, material.tipo, material.quantidade), tags=(tag,))
+    except Exception as e:
         messagebox.showerror("Erro", f"Erro ao buscar:\n{e}")
 
 
@@ -182,24 +173,23 @@ def abrir_formulario_material(tree, dados=None):
             messagebox.showwarning("Validação", "Quantidade deve ser um número inteiro.")
             return
         try:
-            conn = conectar()
-            cursor = conn.cursor()
+            material = Estoque(
+                id_produto=dados["id_produto"] if dados else None,
+                nome_produto=tipo,
+                tipo=tipo,
+                quantidade=quantidade,
+                preco_unitario=0.0,
+                unidade=None,
+                status="ativo",
+            )
+            controller = EstoqueController()
             if dados:
-                cursor.execute(
-                    "UPDATE estoque SET tipo=%s, quantidade=%s WHERE id_produto=%s",
-                    (tipo, quantidade, dados["id_produto"])
-                )
+                controller.atualizar(material)
             else:
-                cursor.execute(
-                    "INSERT INTO estoque (tipo, quantidade) VALUES (%s, %s)",
-                    (tipo, quantidade)
-                )
-            conn.commit()
-            cursor.close()
-            conn.close()
+                controller.criar(material)
             modal.destroy()
             tela_materiais()
-        except mysql.connector.Error as e:
+        except Exception as e:
             messagebox.showerror("Erro", f"Erro ao salvar:\n{e}")
 
     def voltar():
@@ -232,15 +222,10 @@ def abrir_formulario_material(tree, dados=None):
         if not messagebox.askyesno("Excluir", "Tem certeza que deseja excluir este material?"):
             return
         try:
-            conn = conectar()
-            cursor = conn.cursor()
-            cursor.execute("DELETE FROM estoque WHERE id_produto = %s", (dados["id_produto"],))
-            conn.commit()
-            cursor.close()
-            conn.close()
+            EstoqueController().excluir(dados["id_produto"])
             messagebox.showinfo("Sucesso", "Material excluído com sucesso!")
             modal.after(100, lambda: (modal.destroy(), tela_materiais()))
-        except mysql.connector.Error as e:
+        except Exception as e:
             messagebox.showerror("Erro", f"Erro ao excluir:\n{e}")
 
     canvas.tag_bind(btn_excluir_win, "<Button-1>", lambda e: excluir_material_form())
@@ -332,14 +317,9 @@ def excluir_material(tree):
         return
     id_produto = tree.item(selecionado[0])["values"][0]
     try:
-        conn = conectar()
-        cursor = conn.cursor()
-        cursor.execute("DELETE FROM estoque WHERE id_produto = %s", (id_produto,))
-        conn.commit()
-        cursor.close()
-        conn.close()
+        EstoqueController().excluir(id_produto)
         carregar_materiais(tree)
-    except mysql.connector.Error as e:
+    except Exception as e:
         messagebox.showerror("Erro", f"Erro ao excluir:\n{e}")
 
 
@@ -509,15 +489,20 @@ def tela_materiais(root_anterior=None):
             return
         id_produto = tree.item(selecionado[0])["values"][0]
         try:
-            conn = conectar()
-            cursor = conn.cursor(dictionary=True)
-            cursor.execute("SELECT * FROM estoque WHERE id_produto = %s", (id_produto,))
-            dados = cursor.fetchone()
-            cursor.close()
-            conn.close()
-            if dados:
+            material = EstoqueController().listar()
+            material_selecionado = next((item for item in material if item.id_produto == id_produto), None)
+            if material_selecionado:
+                dados = {
+                    "id_produto": material_selecionado.id_produto,
+                    "tipo": material_selecionado.tipo,
+                    "quantidade": material_selecionado.quantidade,
+                    "nome_produto": material_selecionado.nome_produto,
+                    "preco_unitario": material_selecionado.preco_unitario,
+                    "unidade": material_selecionado.unidade,
+                    "status": material_selecionado.status,
+                }
                 abrir_formulario_material(tree, dados)
-        except mysql.connector.Error as e:
+        except Exception as e:
             messagebox.showerror("Erro", f"Erro ao carregar dados:\n{e}")
 
     def cmd_excluir():

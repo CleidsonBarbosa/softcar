@@ -6,6 +6,14 @@ import mysql.connector
 import customtkinter as ctk
 from view.img_softcar_utils import carregar_img_softcar, criar_img_softcar, redimensionar_img_softcar
 
+from src.controllers.CarroController import CarroController
+from src.controllers.ClienteController import ClienteController
+from src.controllers.OrdemServicoController import OrdemServicoController
+from src.controllers.ServicoController import ServicoController
+from src.models.Carro import Carro
+from src.models.Cliente import Cliente
+from src.models.OrdemServico import OrdemServico
+
 ctk.set_appearance_mode("dark")
 ctk.set_default_color_theme("dark-blue")
 
@@ -23,15 +31,23 @@ def carregar_clientes(tree):
     for row in tree.get_children():
         tree.delete(row)
     try:
-        conn = conectar()
-        cursor = conn.cursor()
-        cursor.execute("SELECT id_cliente, nome_cliente, email_cliente, telefone_cliente, cpf, endereco FROM clientes ORDER BY nome_cliente")
-        for i, row in enumerate(cursor.fetchall()):
+        clientes = ClienteController().listar()
+        for i, cliente in enumerate(clientes):
             tag = "even" if i % 2 == 0 else "odd"
-            tree.insert("", "end", values=row, tags=(tag,))
-        cursor.close()
-        conn.close()
-    except mysql.connector.Error as e:
+            tree.insert(
+                "",
+                "end",
+                values=(
+                    cliente.id_cliente,
+                    cliente.nome_cliente,
+                    cliente.email_cliente,
+                    cliente.telefone_cliente,
+                    cliente.cpf,
+                    cliente.endereco,
+                ),
+                tags=(tag,),
+            )
+    except Exception as e:
         messagebox.showerror("Erro", f"Erro ao carregar clientes:\n{e}")
 
 
@@ -40,24 +56,26 @@ def buscar_clientes(tree, entry_busca):
     for row in tree.get_children():
         tree.delete(row)
     try:
-        conn = conectar()
-        cursor = conn.cursor()
-        if termo:
-            cursor.execute(
-                "SELECT id_cliente, nome_cliente, email_cliente, telefone_cliente, cpf, endereco FROM clientes WHERE nome_cliente LIKE %s OR email_cliente LIKE %s OR cpf LIKE %s ORDER BY nome_cliente",
-                (f"%{termo}%", f"%{termo}%", f"%{termo}%")
-            )
-        else:
-            cursor.execute("SELECT id_cliente, nome_cliente, email_cliente, telefone_cliente, cpf, endereco FROM clientes ORDER BY nome_cliente")
-        for i, row in enumerate(cursor.fetchall()):
+        clientes = ClienteController().buscar_por_texto(termo)
+        for i, cliente in enumerate(clientes):
             tag = "even" if i % 2 == 0 else "odd"
-            tree.insert("", "end", values=row, tags=(tag,))
+            tree.insert(
+                "",
+                "end",
+                values=(
+                    cliente.id_cliente,
+                    cliente.nome_cliente,
+                    cliente.email_cliente,
+                    cliente.telefone_cliente,
+                    cliente.cpf,
+                    cliente.endereco,
+                ),
+                tags=(tag,),
+            )
         if tree.get_children():
             tree.selection_set(tree.get_children()[0])
             tree.focus(tree.get_children()[0])
-        cursor.close()
-        conn.close()
-    except mysql.connector.Error as e:
+    except Exception as e:
         messagebox.showerror("Erro", f"Erro ao buscar:\n{e}")
 
 
@@ -183,27 +201,26 @@ def abrir_formulario(tree, dados=None):
                 return
             valores[campo] = entry.get().strip()
         try:
-            conn = conectar()
-            cursor = conn.cursor()
+            cliente = Cliente(
+                id_cliente=dados["id_cliente"] if dados else None,
+                nome_cliente=valores["nome_cliente"],
+                email_cliente=valores["email_cliente"],
+                telefone_cliente=valores["telefone_cliente"],
+                cpf=valores["cpf"],
+                endereco=valores["endereco"],
+                data_nascimento=valores["data_nascimento"] if valores["data_nascimento"] else None,
+            )
+            controller = ClienteController()
             if dados:
-                cursor.execute(
-                    "UPDATE clientes SET nome_cliente=%s, email_cliente=%s, telefone_cliente=%s, cpf=%s, endereco=%s, data_nascimento=%s WHERE id_cliente=%s",
-                    (valores["nome_cliente"], valores["email_cliente"], valores["telefone_cliente"], valores["cpf"], valores["endereco"], valores["data_nascimento"] if valores["data_nascimento"] else None, dados["id_cliente"])
-                )
+                controller.atualizar(cliente)
                 id_cliente = dados["id_cliente"]
             else:
-                cursor.execute(
-                    "INSERT INTO clientes (nome_cliente, email_cliente, telefone_cliente, cpf, endereco, data_nascimento) VALUES (%s, %s, %s, %s, %s, %s)",
-                    (valores["nome_cliente"], valores["email_cliente"], valores["telefone_cliente"], valores["cpf"], valores["endereco"], valores["data_nascimento"] if valores["data_nascimento"] else None)
-                )
-                id_cliente = cursor.lastrowid
-            conn.commit()
-            cursor.close()
-            conn.close()
+                cliente = controller.criar(cliente)
+                id_cliente = cliente.id_cliente
             id_salvo = id_cliente
             nome_salvo = valores["nome_cliente"]
             modal.after(100, lambda: _abrir_lista_carros(id_salvo, nome_salvo))
-        except mysql.connector.Error as e:
+        except Exception as e:
             messagebox.showerror("Erro", f"Erro ao salvar:\n{e}")
 
     btn_avancar_img_original_form = Image.open("assets/btn_avancar.png") if os.path.exists("assets/btn_avancar.png") else None
@@ -236,16 +253,10 @@ def abrir_formulario(tree, dados=None):
         if not messagebox.askyesno("Excluir", "Tem certeza que deseja excluir este cliente e todos os carros vinculados?"):
             return
         try:
-            conn = conectar()
-            cursor = conn.cursor()
-            cursor.execute("DELETE FROM clientes_has_carros WHERE clientes_id_cliente = %s", (id_cliente,))
-            cursor.execute("DELETE FROM clientes WHERE id_cliente = %s", (id_cliente,))
-            conn.commit()
-            cursor.close()
-            conn.close()
+            ClienteController().excluir(id_cliente)
             messagebox.showinfo("Sucesso", "Cliente e carros vinculados excluídos com sucesso!")
             modal.after(100, lambda: (modal.destroy(), tela_clientes()))
-        except mysql.connector.Error as e:
+        except Exception as e:
             messagebox.showerror("Erro", f"Erro ao excluir:\n{e}")
 
 
@@ -470,30 +481,23 @@ def abrir_formulario_carro(id_cliente, nome_cliente, dados_carro=None, voltar_pa
                 return
             valores[campo] = entries[campo].get().strip()
         try:
-            conn = conectar()
-            cursor = conn.cursor()
+            carro_controller = CarroController()
+            carro = Carro(
+                id_carro=dados_carro["id_carro"] if dados_carro else None,
+                placa=valores["placa"],
+                modelo=valores["modelo"],
+                marca=valores["marca"],
+                cor=valores["cor"],
+            )
             if dados_carro:
-                cursor.execute(
-                    "UPDATE carros SET placa=%s, modelo=%s, marca=%s, cor=%s WHERE id_carro=%s",
-                    (valores["placa"], valores["modelo"], valores["marca"], valores["cor"], dados_carro["id_carro"])
-                )
+                carro_controller.atualizar(carro)
             else:
-                cursor.execute(
-                    "INSERT INTO carros (placa, modelo, marca, cor) VALUES (%s, %s, %s, %s)",
-                    (valores["placa"], valores["modelo"], valores["marca"], valores["cor"])
-                )
-                id_carro = cursor.lastrowid
-                cursor.execute(
-                    "INSERT INTO clientes_has_carros (clientes_id_cliente, carros_id_carro) VALUES (%s, %s)",
-                    (id_cliente, id_carro)
-                )
-            conn.commit()
-            cursor.close()
-            conn.close()
+                carro_criado = carro_controller.criar(carro)
+                carro_controller.associar_ao_cliente(id_cliente, carro_criado.id_carro)
             modal.after(100, lambda: (modal.destroy(), messagebox.showinfo("Sucesso", "Carro salvo com sucesso!"), listar_carros_cliente(id_cliente, nome_cliente) if voltar_para_lista else None))
         except mysql.connector.IntegrityError:
             messagebox.showerror("Erro", "Placa já cadastrada.")
-        except mysql.connector.Error as e:
+        except Exception as e:
             messagebox.showerror("Erro", f"Erro ao salvar carro:\n{e}")
 
     def avancar():
@@ -517,16 +521,10 @@ def abrir_formulario_carro(id_cliente, nome_cliente, dados_carro=None, voltar_pa
         if not messagebox.askyesno("Excluir", "Tem certeza que deseja excluir este carro?"):
             return
         try:
-            conn = conectar()
-            cursor = conn.cursor()
-            cursor.execute("DELETE FROM clientes_has_carros WHERE carros_id_carro = %s", (dados_carro["id_carro"],))
-            cursor.execute("DELETE FROM carros WHERE id_carro = %s", (dados_carro["id_carro"],))
-            conn.commit()
-            cursor.close()
-            conn.close()
+            CarroController().excluir(dados_carro["id_carro"])
             messagebox.showinfo("Sucesso", "Carro excluído com sucesso!")
             modal.after(100, lambda: (modal.destroy(), listar_carros_cliente(id_cliente, nome_cliente)))
-        except mysql.connector.Error as e:
+        except Exception as e:
             messagebox.showerror("Erro", f"Erro ao excluir:\n{e}")
 
     canvas.tag_bind(btn_salvar_win, "<Button-1>", lambda e: excluir_carro())
@@ -765,19 +763,10 @@ def listar_carros_cliente(id_cliente, nome_cliente):
     tree_carros.bind("<Double-1>", lambda e: editar_carro_tree())
 
     try:
-        conn = conectar()
-        cursor = conn.cursor()
-        cursor.execute("""
-            SELECT c.id_carro, c.placa, c.modelo, c.marca, c.cor
-            FROM carros c
-            INNER JOIN clientes_has_carros chc ON chc.carros_id_carro = c.id_carro
-            WHERE chc.clientes_id_cliente = %s
-        """, (id_cliente,))
-        for row in cursor.fetchall():
-            tree_carros.insert("", "end", values=row)
-        cursor.close()
-        conn.close()
-    except mysql.connector.Error as e:
+        carros = CarroController().listar_por_cliente(id_cliente)
+        for carro in carros:
+            tree_carros.insert("", "end", values=(carro.id_carro, carro.placa, carro.modelo, carro.marca, carro.cor))
+    except Exception as e:
         messagebox.showerror("Erro", f"Erro ao buscar carros:\n{e}")
 
     btn_avancar_img_original_carros = Image.open("assets/btn_avancar.png") if os.path.exists("assets/btn_avancar.png") else None
@@ -799,6 +788,7 @@ def listar_carros_cliente(id_cliente, nome_cliente):
         valores = tree_carros.item(selecionado[0])["values"]
         id_carro = valores[0]
         dados_carro = {
+            "id_carro": id_carro,
             "id": id_carro,
             "placa": valores[1] if len(valores) > 1 else "",
             "marca": valores[2] if len(valores) > 2 else "",
@@ -1055,17 +1045,13 @@ def listar_servicos(id_cliente, nome_cliente, dados_carro, root_anterior=None):
     tree_servicos.bind("<ButtonRelease-1>", toggle_check)
 
     try:
-        conn = conectar()
-        cursor = conn.cursor()
-        cursor.execute("SELECT id_servico, nome_servico, preco_servico FROM servicos ORDER BY nome_servico")
-        for id_servico, nome_servico, preco in cursor.fetchall():
-            preco_str = f"R$ {preco:.2f}" if preco else "-"
-            tree_servicos.insert("", "end", values=("☐", id_servico, nome_servico, preco_str))
-            servicos_checks[id_servico] = False
-            servicos_precos[id_servico] = float(preco) if preco else 0.0
-        cursor.close()
-        conn.close()
-    except mysql.connector.Error as e:
+        servicos = ServicoController().listar()
+        for servico in servicos:
+            preco_str = f"R$ {servico.preco_servico:.2f}" if servico.preco_servico else "-"
+            tree_servicos.insert("", "end", values=("☐", servico.id_servico, servico.nome_servico, preco_str))
+            servicos_checks[servico.id_servico] = False
+            servicos_precos[servico.id_servico] = float(servico.preco_servico) if servico.preco_servico else 0.0
+    except Exception as e:
         messagebox.showerror("Erro", f"Erro ao buscar serviços:\n{e}")
 
     def salvar_ordem():
@@ -1074,29 +1060,20 @@ def listar_servicos(id_cliente, nome_cliente, dados_carro, root_anterior=None):
             messagebox.showwarning("Seleção", "Selecione pelo menos um serviço.")
             return
         total = sum(servicos_precos[i] for i in selecionados)
-        id_carro = dados_carro["id_carro"] if dados_carro else None
+        id_carro = dados_carro.get("id_carro", dados_carro.get("id") if dados_carro else None) if dados_carro else None
         try:
-            conn = conectar()
-            cursor = conn.cursor()
-            cursor.execute(
-                "INSERT INTO ordem_servico (id_cliente, id_carro, total) VALUES (%s, %s, %s)",
-                (id_cliente, id_carro, total)
-            )
-            id_ordem = cursor.lastrowid
+            controller = OrdemServicoController()
+            ordem = OrdemServico(id_cliente=id_cliente, id_carro=id_carro, total=total, status="aberto")
+            ordem_criada = controller.criar(ordem)
             for id_servico in selecionados:
-                cursor.execute(
-                    "INSERT INTO ordem_servico_itens (id_ordem, id_servico, preco) VALUES (%s, %s, %s)",
-                    (id_ordem, id_servico, servicos_precos[id_servico])
-                )
-            conn.commit()
-            cursor.close()
-            conn.close()
+                controller.adicionar_item(ordem_criada.id_ordem, id_servico, 1, servicos_precos[id_servico])
+
             def _abrir_dashboard():
                 modal.destroy()
                 from view.bemvindo import tela_dashboard
                 tela_dashboard()
-            modal.after(100, lambda: (messagebox.showinfo("Sucesso", f"Ordem de serviço #{id_ordem} criada! Total: R$ {total:.2f}"), _abrir_dashboard()))
-        except mysql.connector.Error as e:
+            modal.after(100, lambda: (messagebox.showinfo("Sucesso", f"Ordem de serviço #{ordem_criada.id_ordem} criada! Total: R$ {total:.2f}"), _abrir_dashboard()))
+        except Exception as e:
             messagebox.showerror("Erro", f"Erro ao salvar ordem:\n{e}")
 
     btn_salvar = ctk.CTkButton(canvas, text="Salvar Ordem", command=salvar_ordem, width=100, fg_color=cor_dourado, text_color=cor_branco, hover_color="#d4a857")
@@ -1139,18 +1116,19 @@ def listar_servicos(id_cliente, nome_cliente, dados_carro, root_anterior=None):
         cy = h * 0.178
         cw = w * 0.753
         ch = h * 0.750
+        col_w = max(100, int(cw - 254))
 
         canvas.coords(titulo_win, cx + 176, cy - 42)
         canvas.coords(frame_win, cx + 176, cy - 42)
-        canvas.itemconfig(frame_win, width=max(100, cw - 254), height=max(100, ch - 122))
+        canvas.itemconfig(frame_win, width=col_w, height=max(100, int(ch - 122)))
 
         btn_y = cy + ch - 90
         btn_center = cx + 176 + (cw - 254) / 2
         canvas.coords(btn_salvar_win, btn_center - 400, btn_y)
         canvas.coords(total_win, cx + cw - 550, btn_y)
         canvas.coords(btn_sair_win, w * 0.02, h - 50)
-        tree_servicos.column("nome_servico", width=int(col_w * 0.60))
-        tree_servicos.column("preco_servico", width=int(col_w * 0.40))
+        tree_servicos.column("nome_servico", width=max(120, int(col_w * 0.60)))
+        tree_servicos.column("preco_servico", width=max(80, int(col_w * 0.40)))
 
         redimensionar_img_softcar(canvas, btn_dashboard_id_serv, img_softcar_original_serv, w, h)
 
@@ -1180,14 +1158,9 @@ def excluir_cliente(tree):
         return
     id_cliente = tree.item(selecionado[0])["values"][0]
     try:
-        conn = conectar()
-        cursor = conn.cursor()
-        cursor.execute("DELETE FROM clientes WHERE id_cliente = %s", (id_cliente,))
-        conn.commit()
-        cursor.close()
-        conn.close()
+        ClienteController().excluir(id_cliente)
         carregar_clientes(tree)
-    except mysql.connector.Error as e:
+    except Exception as e:
         messagebox.showerror("Erro", f"Erro ao excluir:\n{e}")
 
 
@@ -1391,15 +1364,10 @@ def tela_clientes(root_anterior=None):
             return
         id_cliente = tree.item(selecionado[0])["values"][0]
         try:
-            conn = conectar()
-            cursor = conn.cursor(dictionary=True)
-            cursor.execute("SELECT * FROM clientes WHERE id_cliente = %s", (id_cliente,))
-            dados = cursor.fetchone()
-            cursor.close()
-            conn.close()
-            if dados:
-                abrir_formulario(tree, dados)
-        except mysql.connector.Error as e:
+            cliente = ClienteController().buscar_por_id(id_cliente)
+            if cliente:
+                abrir_formulario(tree, cliente.__dict__)
+        except Exception as e:
             messagebox.showerror("Erro", f"Erro ao carregar dados:\n{e}")
 
     def cmd_excluir():

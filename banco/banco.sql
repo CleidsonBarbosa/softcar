@@ -1,186 +1,212 @@
--- -----------------------------------------------------
--- Schema softcar
--- -----------------------------------------------------
-CREATE SCHEMA IF NOT EXISTS `softcar` DEFAULT CHARACTER SET utf8 ;
-USE `softcar` ;
+CREATE DATABASE IF NOT EXISTS `softcar`
+DEFAULT CHARACTER SET utf8mb4
+DEFAULT COLLATE utf8mb4_unicode_ci;
 
--- -----------------------------------------------------
--- Table `softcar`.`funcionarios`
--- -----------------------------------------------------
-CREATE TABLE IF NOT EXISTS `softcar`.`funcionarios` (
+USE `softcar`;
+
+DROP TABLE IF EXISTS `ordem_servico_itens`;
+DROP TABLE IF EXISTS `ordem_servico`;
+DROP TABLE IF EXISTS `servico_material`;
+DROP TABLE IF EXISTS `clientes_carros`;
+DROP TABLE IF EXISTS `servicos`;
+DROP TABLE IF EXISTS `estoque`;
+DROP TABLE IF EXISTS `carros`;
+DROP TABLE IF EXISTS `clientes`;
+DROP TABLE IF EXISTS `funcionarios`;
+
+CREATE TABLE `funcionarios` (
   `id_func` INT NOT NULL AUTO_INCREMENT,
-  `nome_func` VARCHAR(80) NOT NULL,
-  `email_func` VARCHAR(80) NOT NULL,
+  `nome_func` VARCHAR(100) NOT NULL,
+  `email_func` VARCHAR(100) NOT NULL,
   `cpf_func` CHAR(11) NOT NULL,
   `senha` VARCHAR(255) NOT NULL,
-  `cargo` ENUM('lavador', 'atendente') NOT NULL,
-  `endereco_func` VARCHAR(100) NOT NULL,
+  `cargo` ENUM('lavador', 'atendente', 'gerente') NOT NULL,
+  `endereco_func` VARCHAR(200) NOT NULL,
   `data_nascimento_func` DATE NOT NULL,
-  `telefone_func` CHAR(11) NOT NULL,
-  PRIMARY KEY (`id_func`))
-ENGINE = InnoDB;
+  `telefone_func` VARCHAR(15) NOT NULL,
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id_func`),
+  UNIQUE KEY `uk_func_email` (`email_func`),
+  UNIQUE KEY `uk_func_cpf` (`cpf_func`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
-
--- -----------------------------------------------------
--- Table `softcar`.`clientes`
--- -----------------------------------------------------
-CREATE TABLE IF NOT EXISTS `softcar`.`clientes` (
-  `nome_cliente` VARCHAR(80) NOT NULL,
-  `email_cliente` VARCHAR(80) NOT NULL,
-  `telefone_cliente` CHAR(11) NOT NULL,
-  `cpf` CHAR(11) NOT NULL,
-  `endereco` VARCHAR(100) NOT NULL,
-  `data_nascimento` DATE NULL,
+CREATE TABLE `clientes` (
   `id_cliente` INT NOT NULL AUTO_INCREMENT,
+  `nome_cliente` VARCHAR(100) NOT NULL,
+  `email_cliente` VARCHAR(100) NOT NULL,
+  `telefone_cliente` VARCHAR(15) NOT NULL,
+  `cpf` CHAR(11) NOT NULL,
+  `endereco` VARCHAR(200) NOT NULL,
+  `data_nascimento` DATE NULL,
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id_cliente`),
-  UNIQUE INDEX `id_cliente_UNIQUE` (`id_cliente` ASC) VISIBLE,
-  CONSTRAINT `id_func`
-    FOREIGN KEY (`id_cliente`)
-    REFERENCES `softcar`.`funcionarios` (`id_func`)
-    ON DELETE NO ACTION
-    ON UPDATE NO ACTION)
-ENGINE = InnoDB;
+  UNIQUE KEY `uk_cliente_email` (`email_cliente`),
+  UNIQUE KEY `uk_cliente_cpf` (`cpf`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
-
--- -----------------------------------------------------
--- Table `softcar`.`carros`
--- -----------------------------------------------------
-CREATE TABLE IF NOT EXISTS `softcar`.`carros` (
-  `placa` CHAR(7) NOT NULL,
-  `modelo` VARCHAR(45) NULL,
-  `marca` VARCHAR(45) NULL,
-  `cor` VARCHAR(45) NULL,
+CREATE TABLE `carros` (
   `id_carro` INT NOT NULL AUTO_INCREMENT,
-  PRIMARY KEY (`id_carro`))
-ENGINE = InnoDB;
+  `placa` CHAR(7) NOT NULL,
+  `marca` VARCHAR(50) NOT NULL,
+  `modelo` VARCHAR(60) NOT NULL,
+  `cor` VARCHAR(30) NOT NULL,
+  `ano` SMALLINT NULL,
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id_carro`),
+  UNIQUE KEY `uk_carro_placa` (`placa`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+CREATE TABLE `clientes_carros` (
+  `id_cliente_carro` INT NOT NULL AUTO_INCREMENT,
+  `id_cliente` INT NOT NULL,
+  `id_carro` INT NOT NULL,
+  PRIMARY KEY (`id_cliente_carro`),
+  UNIQUE KEY `uk_cliente_carro` (`id_cliente`, `id_carro`),
+  CONSTRAINT `fk_clientes_carros_cliente`
+    FOREIGN KEY (`id_cliente`) REFERENCES `clientes` (`id_cliente`)
+    ON DELETE CASCADE,
+  CONSTRAINT `fk_clientes_carros_carro`
+    FOREIGN KEY (`id_carro`) REFERENCES `carros` (`id_carro`)
+    ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
--- -----------------------------------------------------
--- Table `softcar`.`estoque`
--- -----------------------------------------------------
-CREATE TABLE IF NOT EXISTS `softcar`.`estoque` (
+CREATE TABLE `estoque` (
   `id_produto` INT NOT NULL AUTO_INCREMENT,
-  `tipo` VARCHAR(45) NOT NULL,
-  `quantidade` INT NOT NULL,
-  PRIMARY KEY (`id_produto`))
-ENGINE = InnoDB;
+  `nome_produto` VARCHAR(100) NOT NULL,
+  `tipo` VARCHAR(50) NOT NULL,
+  `quantidade` INT NOT NULL DEFAULT 0,
+  `preco_unitario` DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+  `unidade` VARCHAR(20) NULL,
+  `status` ENUM('ativo', 'inativo') NOT NULL DEFAULT 'ativo',
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id_produto`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
-
--- -----------------------------------------------------
--- Table `softcar`.`servicos`
--- -----------------------------------------------------
-CREATE TABLE IF NOT EXISTS `softcar`.`servicos` (
+CREATE TABLE `servicos` (
   `id_servico` INT NOT NULL AUTO_INCREMENT,
-  `nome_servico` VARCHAR(45) NOT NULL,
-  `preco_servico` DECIMAL(10,2) NULL,
-  `estoque_id_produto` INT NOT NULL,
-  `data_hora_servico` DATETIME(4) NULL,
-  PRIMARY KEY (`id_servico`))
-ENGINE = InnoDB;
+  `nome_servico` VARCHAR(100) NOT NULL,
+  `descricao` TEXT NULL,
+  `preco_servico` DECIMAL(10,2) NOT NULL,
+  `tempo_estimado_min` INT NULL,
+  `ativo` TINYINT(1) NOT NULL DEFAULT 1,
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id_servico`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+CREATE TABLE `servico_material` (
+  `id_servico_material` INT NOT NULL AUTO_INCREMENT,
+  `id_servico` INT NOT NULL,
+  `id_produto` INT NOT NULL,
+  `quantidade_uso` DECIMAL(10,2) NOT NULL DEFAULT 1.00,
+  PRIMARY KEY (`id_servico_material`),
+  UNIQUE KEY `uk_servico_material` (`id_servico`, `id_produto`),
+  CONSTRAINT `fk_servico_material_servico`
+    FOREIGN KEY (`id_servico`) REFERENCES `servicos` (`id_servico`)
+    ON DELETE CASCADE,
+  CONSTRAINT `fk_servico_material_produto`
+    FOREIGN KEY (`id_produto`) REFERENCES `estoque` (`id_produto`)
+    ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
--- -----------------------------------------------------
--- Table `softcar`.`ordem_servico`
--- -----------------------------------------------------
-CREATE TABLE IF NOT EXISTS `softcar`.`ordem_servico` (
+CREATE TABLE `ordem_servico` (
   `id_ordem` INT NOT NULL AUTO_INCREMENT,
   `id_cliente` INT NOT NULL,
-  `id_carro` INT NULL,
+  `id_carro` INT NOT NULL,
+  `id_funcionario` INT NULL,
   `data_hora` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  `total` DECIMAL(10,2) NULL,
-  `status` VARCHAR(20) DEFAULT 'aberto',
-  PRIMARY KEY (`id_ordem`))
-ENGINE = InnoDB;
+  `total` DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+  `status` ENUM('aberto', 'em_andamento', 'finalizado', 'cancelado') NOT NULL DEFAULT 'aberto',
+  `observacoes` TEXT NULL,
+  PRIMARY KEY (`id_ordem`),
+  CONSTRAINT `fk_ordem_cliente`
+    FOREIGN KEY (`id_cliente`) REFERENCES `clientes` (`id_cliente`)
+    ON DELETE RESTRICT,
+  CONSTRAINT `fk_ordem_carro`
+    FOREIGN KEY (`id_carro`) REFERENCES `carros` (`id_carro`)
+    ON DELETE RESTRICT,
+  CONSTRAINT `fk_ordem_funcionario`
+    FOREIGN KEY (`id_funcionario`) REFERENCES `funcionarios` (`id_func`)
+    ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
-
--- -----------------------------------------------------
--- Table `softcar`.`ordem_servico_itens`
--- -----------------------------------------------------
-CREATE TABLE IF NOT EXISTS `softcar`.`ordem_servico_itens` (
+CREATE TABLE `ordem_servico_itens` (
   `id_item` INT NOT NULL AUTO_INCREMENT,
   `id_ordem` INT NOT NULL,
   `id_servico` INT NOT NULL,
-  `preco` DECIMAL(10,2) NULL,
+  `quantidade` INT NOT NULL DEFAULT 1,
+  `preco_unitario` DECIMAL(10,2) NOT NULL,
+  `subtotal` DECIMAL(10,2) NOT NULL,
   PRIMARY KEY (`id_item`),
-  CONSTRAINT `fk_os_ordem` FOREIGN KEY (`id_ordem`)
-    REFERENCES `softcar`.`ordem_servico` (`id_ordem`),
-  CONSTRAINT `fk_os_servico` FOREIGN KEY (`id_servico`)
-    REFERENCES `softcar`.`servicos` (`id_servico`))
-ENGINE = InnoDB;
+  CONSTRAINT `fk_item_ordem`
+    FOREIGN KEY (`id_ordem`) REFERENCES `ordem_servico` (`id_ordem`)
+    ON DELETE CASCADE,
+  CONSTRAINT `fk_item_servico`
+    FOREIGN KEY (`id_servico`) REFERENCES `servicos` (`id_servico`)
+    ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+INSERT INTO `funcionarios` (
+  `nome_func`, `email_func`, `cpf_func`, `senha`, `cargo`, `endereco_func`, `data_nascimento_func`, `telefone_func`
+) VALUES
+  ('Cleidson Barbosa', 'cleidson-barbosa@hotmail.com', '11111111101', '123456', 'atendente', 'End 1', '1990-01-01', '11999999901'),
+  ('Maria Santos', 'maria@softcar.com', '22222222222', '123456', 'gerente', 'Rua A, 100', '1988-05-15', '11988887777'),
+  ('Bruno Costa', 'bruno@softcar.com', '33333333333', '123456', 'lavador', 'Rua B, 200', '1991-02-20', '11977776666');
 
--- -----------------------------------------------------
--- Table `softcar`.`clientes_has_carros`
--- -----------------------------------------------------
-CREATE TABLE IF NOT EXISTS `softcar`.`clientes_has_carros` (
-  `clientes_id_cliente` INT NOT NULL,
-  `carros_id_carro` INT NOT NULL,
-  PRIMARY KEY (`clientes_id_cliente`, `carros_id_carro`),
-  INDEX `fk_clientes_has_carros_carros1_idx` (`carros_id_carro` ASC) VISIBLE,
-  INDEX `fk_clientes_has_carros_clientes1_idx` (`clientes_id_cliente` ASC) VISIBLE,
-  CONSTRAINT `fk_clientes_has_carros_clientes1`
-    FOREIGN KEY (`clientes_id_cliente`)
-    REFERENCES `softcar`.`clientes` (`id_cliente`)
-    ON DELETE NO ACTION
-    ON UPDATE NO ACTION,
-  CONSTRAINT `fk_clientes_has_carros_carros1`
-    FOREIGN KEY (`carros_id_carro`)
-    REFERENCES `softcar`.`carros` (`id_carro`)
-    ON DELETE NO ACTION
-    ON UPDATE NO ACTION)
-ENGINE = InnoDB;
+INSERT INTO `clientes` (
+  `nome_cliente`, `email_cliente`, `telefone_cliente`, `cpf`, `endereco`, `data_nascimento`
+) VALUES
+  ('Carlos Mendes', 'carlos@email.com', '11900000001', '10000000001', 'Rua das Flores, 10', '1985-06-15'),
+  ('Fernanda Lima', 'fernanda@email.com', '11900000002', '10000000002', 'Avenida Brasil, 250', '1990-12-10'),
+  ('Ricardo Souza', 'ricardo@email.com', '11900000003', '10000000003', 'Travessa do Sol, 33', '1988-04-21');
 
--- -----------------------------------------------------
--- Inserts
--- -----------------------------------------------------
+INSERT INTO `carros` (
+  `placa`, `marca`, `modelo`, `cor`, `ano`
+) VALUES
+  ('ABC1D23', 'Chevrolet', 'Onix', 'Prata', 2021),
+  ('XYZ4E56', 'Toyota', 'Corolla', 'Preto', 2020),
+  ('QWE7F89', 'Volkswagen', 'Gol', 'Vermelho', 2019);
 
-INSERT INTO funcionarios (id_func, nome_func, email_func, cpf_func, senha, cargo, endereco_func, data_nascimento_func, telefone_func) VALUES
-(1,  'Cleidson Barbosa',  'cleidson-barbosa@hotmail.com', '11111111101', '123456', 'atendente', 'End 1',  '1990-01-01', '11999999901'),
-(8,  'Ananias de Rocha',  'func8@email.com',              '11111111108', '654321', 'atendente', 'End 8',  '1990-01-01', '11999999908'),
-(12, 'Ana Silva do Santos','ana@email.com',               '11111111111', '123',    'atendente', 'Rua A, 100',  '1990-01-15', '11911111111'),
-(13, 'Bruno Costa da Silva','bruno@email.com',            '22222222222', '123',    'lavador',   'Rua B, 200',  '1991-02-20', '11922222222'),
-(14, 'Carla Souza de Marcedo','carla@email.com',          '33333333333', '123',    'atendente', 'Rua C, 300',  '1992-03-25', '11933333333'),
-(15, 'Diego Oliveira',      'diego@email.com',            '44444444444', '123',    'lavador',   'Rua D, 400',  '1993-04-30', '11944444444'),
-(16, 'Elena Santos',        'elena@email.com',            '55555555555', '123',    'lavador',   'Rua E, 500',  '1994-05-05', '11955555555'),
-(17, 'Felipe Lima',         'felipe@email.com',           '66666666666', '123',    'lavador',   'Rua F, 600',  '1995-06-10', '11966666666'),
-(18, 'Gabriela Rocha',      'gabriela@email.com',         '77777777777', '123',    'atendente', 'Rua G, 700',  '1996-07-15', '11977777777'),
-(19, 'Henrique Martins',    'henrique@email.com',         '88888888888', '123',    'lavador',   'Rua H, 800',  '1997-08-20', '11988888888'),
-(20, 'Isabela Pereira',     'isabela@email.com',          '99999999999', '123',    'atendente', 'Rua I, 900',  '1998-09-25', '11999999999'),
-(21, 'João Almeida',        'joao@email.com',             '10101010101', '123',    'lavador',   'Rua J, 1000', '1999-10-30', '11910101010'),
-(22, 'Karina Barbosa',      'karina@email.com',           '11111111112', '123',    'atendente', 'Rua K, 1100', '1988-11-05', '11911111112'),
-(23, 'Leandro Dias',        'leandro@email.com',          '12121212121', 'abcd',   'lavador',   'Rua L, 1200', '1987-12-10', '11912121212'),
-(24, 'Marina Teixeira',     'marina@email.com',           '13131313131', '123',    '',          'Rua M, 1300', '1986-01-15', '11913131313'),
-(25, 'Nathan Ribeiro',      'nathan@email.com',           '14141414141', '123',    'lavador',   'Rua N, 1400', '1985-02-20', '11914141414'),
-(26, 'Olivia Carvalho',     'olivia@email.com',           '15151515151', '123',    'atendente', 'Rua O, 1500', '1984-03-25', '11915151515'),
-(27, 'Pedro Farias',        'pedro@email.com',            '16161616161', '123',    'lavador',   'Rua P, 1600', '1983-04-30', '11916161616'),
-(28, 'Renata Gomes',        'renata@email.com',           '17171717171', '123',    'atendente', 'Rua Q, 1700', '1982-05-05', '11917171717'),
-(29, 'Samuel Moreira',      'samuel@email.com',           '18181818181', '123',    'lavador',   'Rua R, 1800', '1981-06-10', '11918181818'),
-(30, 'Tatiane Nunes',       'tatiane@email.com',          '19191919191', '123',    'atendente', 'Rua S, 1900', '1980-07-15', '11919191919'),
-(31, 'Vinicius Campos de Araujo','vinicius@email.com',    '20202020202', '123',    'lavador',   'Rua T, 2000', '1979-08-20', '11920202020');
+INSERT INTO `clientes_carros` (`id_cliente`, `id_carro`) VALUES
+  (1, 1),
+  (2, 2),
+  (3, 3);
 
-INSERT INTO clientes (id_cliente, nome_cliente, email_cliente, telefone_cliente, cpf, endereco, data_nascimento) VALUES
-(1,  'Cliente 1',  'cliente1@email.com',  '11999990001', '10000000001', 'End 1',  '1990-01-01'),
-(2,  'Cliente 2',  'cliente2@email.com',  '11999990002', '10000000002', 'End 2',  '1990-01-01'),
-(3,  'Cliente 3',  'cliente3@email.com',  '11999990003', '10000000003', 'End 3',  '1990-01-01'),
-(4,  'Cliente 4',  'cliente4@email.com',  '11999990004', '10000000004', 'End 4',  '1990-01-01'),
-(5,  'Cliente 5',  'cliente5@email.com',  '11999990005', '10000000005', 'End 5',  '1990-01-01'),
-(6,  'Cliente 6',  'cliente6@email.com',  '11999990006', '10000000006', 'End 6',  '1990-01-01'),
-(7,  'Cliente 7',  'cliente7@email.com',  '11999990007', '10000000007', 'End 7',  '1990-01-01'),
-(8,  'Cliente 8',  'cliente8@email.com',  '11999990008', '10000000008', 'End 8',  '1990-01-01'),
-(9,  'Cliente 9',  'cliente9@email.com',  '11999990009', '10000000009', 'End 9',  '1990-01-01'),
-(10, 'Cliente 10', 'cliente10@email.com', '11999990010', '10000000010', 'End 10', '1990-01-01'),
-(11, 'Cassio Andrade',   'cassio@mail.com',   '9187956542',  '78257746231', 'cidade dos politicos', '1985-06-25'),
-(12, 'Adriana Pereira',  'adriana@mail.com',  '91989876574', '98659237413', 'cidade da farinha',    '1986-12-23');
+INSERT INTO `estoque` (
+  `nome_produto`, `tipo`, `quantidade`, `preco_unitario`, `unidade`, `status`
+) VALUES
+  ('Shampoo automotivo', 'produto_quimico', 30, 18.50, 'litro', 'ativo'),
+  ('Cera para pintura', 'acabamento', 20, 42.00, 'litro', 'ativo'),
+  ('Água de lavagem', 'limpeza', 50, 8.00, 'litro', 'ativo'),
+  ('Pano microfibra', 'acessorio', 100, 12.50, 'unidade', 'ativo');
 
-INSERT INTO servicos (id_servico, nome_servico, preco_servico, estoque_id_produto) VALUES
-(11, 'Lavagem simples externa',              30.00, 41),
-(12, 'Lavagem completa interna + externa',   60.00, 41),
-(13, 'Lavagem de motor',                     80.00, 44),
-(14, 'Cristalização de pintura',            150.00, 42),
-(15, 'Vitrificação de pintura',             250.00, 42),
-(16, 'Higienização interna',                120.00, 55),
-(17, 'Revitalização de bancos de couro',     90.00, 54),
-(18, 'Revitalização de pneus',               40.00, 54),
-(19, 'Lavagem de estofados',                100.00, 55),
-(20, 'Enceramento profissional',             50.00, 43);
+INSERT INTO `servicos` (
+  `nome_servico`, `descricao`, `preco_servico`, `tempo_estimado_min`, `ativo`
+) VALUES
+  ('Lavagem externa simples', 'Lavagem completa da parte externa do veículo.', 60.00, 45, 1),
+  ('Lavagem completa', 'Lavagem externa + interna com acabamento.', 120.00, 90, 1),
+  ('Polimento e brilho', 'Polimento para recuperar brilho e remover micro riscos.', 180.00, 120, 1),
+  ('Higienização interna', 'Limpeza profunda de estofados e interior.', 150.00, 100, 1);
+
+INSERT INTO `servico_material` (`id_servico`, `id_produto`, `quantidade_uso`) VALUES
+  (1, 1, 1.50),
+  (1, 3, 2.00),
+  (2, 1, 2.00),
+  (2, 3, 3.00),
+  (3, 2, 1.00),
+  (4, 4, 4.00);
+
+INSERT INTO `ordem_servico` (
+  `id_cliente`, `id_carro`, `id_funcionario`, `total`, `status`, `observacoes`
+) VALUES
+  (1, 1, 1, 180.00, 'aberto', 'Cliente solicita atenção especial na pintura.'),
+  (2, 2, 3, 120.00, 'finalizado', 'Serviço concluído com sucesso.'),
+  (3, 3, 1, 60.00, 'em_andamento', 'Lavagem externa em andamento.');
+
+INSERT INTO `ordem_servico_itens` (
+  `id_ordem`, `id_servico`, `quantidade`, `preco_unitario`, `subtotal`
+) VALUES
+  (1, 1, 1, 60.00, 60.00),
+  (1, 3, 1, 180.00, 180.00),
+  (2, 2, 1, 120.00, 120.00),
+  (3, 1, 1, 60.00, 60.00);
 
